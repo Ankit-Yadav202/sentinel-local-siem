@@ -123,7 +123,7 @@ flowchart TD
     end
 
     ALERT --> BRIDGE[Response alert bridge]
-    BRIDGE --> ANALYSIS[Optional local Ollama analysis]
+    BRIDGE --> ANALYSIS[local Ollama analysis]
     ANALYSIS --> POLICY[Policy and approval workflow]
     POLICY --> EXEC[Fixed response adapters]
     EXEC --> VERIFY[Verification and rollback checks]
@@ -255,7 +255,7 @@ python start.py execute
 
 Run one worker command per terminal. Don't run more than one collector or detector against the same live data directory. The executor runs in simulation mode by default. Use `--live` only once you understand the action scopes, the approvals, and the impact on the host.
 
-### Optional local AI setup
+### local AI setup
 
 Install Ollama on the same host, then pull the configured model:
 
