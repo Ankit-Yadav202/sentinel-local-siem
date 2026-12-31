@@ -1,425 +1,333 @@
 # Sentinel Local SIEM
 
-**A security information and event management (SIEM) tool that runs on one machine. It collects events, flags suspicious activity, and can carry out approved responses, in simulation unless you turn on live mode.**
+Sentinel Local SIEM is a security monitoring platform that runs on your own machine. It collects logs from several sources, detects suspicious activity, and uses a local AI model to explain alerts and suggest responses. Each suggested response is checked against security policies before it can run. Data is stored in local JSON files, so the app needs no external AI service and no database server.
 
-> Sentinel Local gathers security events and puts them into one common format. It runs detection rules against them and shows the resulting alerts to an operator. Approved responses go through a controlled workflow. Everything is stored in local JSON files, so there is no database server to run.
+The main goal is to cut down on manual investigation, speed up incident response, and offer AI-assisted monitoring without an external AI API or a database server.
 
----
+## Why it exists
 
-## Contents
+Monitoring tools produce a lot of alerts, and analysts have to investigate and prioritize each one by hand. Sentinel Local SIEM handles event processing, AI-assisted investigation, and response in one workflow.
 
-- [Project overview](#project-overview)
-- [Problem statement and objectives](#problem-statement-and-objectives)
-- [Features](#features)
-- [Technology stack](#technology-stack)
-- [Architecture and event workflow](#architecture-and-event-workflow)
-- [Requirements](#requirements)
-- [Installation](#installation)
-- [Run the application](#run-the-application)
-- [Ingest events and configure detection](#ingest-events-and-configure-detection)
-- [AI analysis and response controls](#ai-analysis-and-response-controls)
-- [Data storage and backups](#data-storage-and-backups)
-- [Testing and validation](#testing-and-validation)
-- [Screenshots](#screenshots)
-- [Project structure](#project-structure)
-- [Known boundaries and limitations](#known-boundaries-and-limitations)
-- [Documentation](#documentation)
-- [Contributing](#contributing)
-- [Security](#security)
-- [Licensing status](#licensing-status)
+The workflow has seven steps:
 
-## Project overview
-
-Sentinel Local is a monitoring app for a single host. Event collection, normalization, detection, alert review, optional local AI analysis, and controlled response all happen in one place.
-
-The pieces are a React/Vite operator interface, a Django service that listens only on loopback, collector and detection workers, and a Python response module. State lives in locked local JSON files. Django uses a dummy database backend, so this edition does not need a separate database server.
-
-## Problem statement and objectives
-
-Security logs arrive from Windows machines, Linux hosts, services, and network devices, each in its own format. Reading them separately makes it harder to normalize, correlate, and investigate. A full remote SIEM stack is often more than a small lab or local project needs.
-
-The project aims to:
-
-1. Collect events from supported local sources and from remote sources you configure explicitly.
-2. Normalize every incoming record into one common format.
-3. Run custom rules, Sigma rules, correlation logic, and an anomaly baseline against those events.
-4. Show normalized logs and detection alerts to a local operator.
-5. Optionally, have a local Ollama model explain saved alerts and suggest actions from a fixed list.
-6. Run policy checks and get human approval before any eligible response action runs.
-7. Keep operational state and audit records on the local machine.
+1. Collect logs from multiple sources.
+2. Normalize events into a common structure.
+3. Detect suspicious activity with detection rules, Sigma rules, and anomaly detection.
+4. Send relevant alerts to the local AI analyst.
+5. Analyze the events and propose response actions.
+6. Check the proposed actions against security policies and approval requirements.
+7. Run the authorized actions and keep an audit record.
 
 ## Features
 
-### Collection and detection
+### Log collection
 
-- Local Windows and Linux telemetry sources, including supported event, journal, file, and command adapters.
-- File and structured JSONL ingestion, plus optional UDP and TCP syslog listeners.
-- Remote syslog listeners are off by default and bound to loopback. To accept remote logs, you must set them up deliberately. TCP/TLS with mutual TLS is the preferred option. See [Remote syslog ingestion](docs/REMOTE_SYSLOG.md).
-- Parsing and normalization happen before events enter the telemetry workflow.
-- Custom detection rules, local Sigma rules, correlation, and anomaly analysis.
-- Checkpointed collection, bounded source supervision, and a local quarantine for events that fail validation permanently.
+- Collect events from Windows and Linux systems.
+- Support syslog-based collection.
+- Process web server, firewall, and other supported sources.
+- Normalize different log formats into one event schema.
 
-### Operator interface and API
+### Detection and analysis
 
-- A React interface, served by the local Django/Waitress service once the frontend is built for production.
-- Views for normalized logs, alerts and incidents, response controls, AI analysis, reports, and access settings.
-- The HTTP boundary accepts loopback clients only by default. Sessions and CSRF protection cover browser changes.
-- The HTTP ingestion endpoint also requires `SIEM_INGEST_TOKEN`. The token does not override the loopback-only middleware.
+- Rule-based detection.
+- Sigma rule support.
+- Anomaly detection with machine learning.
+- Event correlation and alert generation.
+- Severity classification and alert prioritization.
 
-### AI-assisted analysis and response
+### Local AI analyst
 
-- Optional local analysis with Ollama, using the configured `qwen3:4b` model.
-- Only persisted detector alerts go to the response module. The ordinary normalized-log queue never goes to Ollama.
-- The model's output is limited to structured analysis and the predefined action catalogue. Shell commands generated by the model are rejected.
-- Policy checks, administrator approvals, simulation and live separation, target scopes, verification, rollback checks, and audit records are all handled by the response workflow.
-- Simulation is the default. Live host actions need explicit configuration and authorization.
+- Works with local models through Ollama.
+- Analyzes alerts and the event evidence behind them.
+- Explains suspicious activity and its possible impact.
+- Recommends response actions.
+
+### Automated response
+
+- Uses predefined response actions.
+- Validates actions against policy.
+- Requires administrator approval for restricted operations.
+- Offers simulation mode and controlled live execution.
+- Records results and verification information.
+- Keeps response audit records.
+
+### Local-first design
+
+- Runs its components on the local machine.
+- Stores data in local JSON files.
+- Needs no dedicated database server.
+- Runs AI inference locally, without an external AI API.
 
 ## Technology stack
 
-| Layer | Technologies | Responsibility |
-|---|---|---|
-| Frontend | React 19, JavaScript/JSX, Vite, Lucide React | Operator interface |
-| HTTP service | Python, Django 5.2, Waitress | API, authentication, authorization, and local web serving |
-| Collection | Python, YAML configuration, OS/file/command/network adapters | Reads and normalizes supported security events |
-| Detection | Python, custom rules, pySigma, NumPy, scikit-learn | Rule evaluation, Sigma support, correlation, and anomaly analysis |
-| AI analysis | Ollama, `qwen3:4b` | Optional local explanation of saved alerts |
-| Response | Python standard library and fixed host adapters | Policy, approvals, execution, verification, and audit |
-| Persistence | Locked JSON/JSONL files | Telemetry, response state, checkpoints, and runtime records |
-| Quality checks | Python `unittest`, Node test runner, Oxlint, Ruff, GitHub Actions | Regression checks and dependency auditing |
+| Component | Technologies |
+|---|---|
+| Frontend | React, JavaScript, Vite, CSS |
+| Backend | Python, Django |
+| AI integration | Ollama, Qwen3 |
+| Detection | Custom rules, Sigma, Scikit-learn |
+| Log processing | Python, JSON, JSONL |
+| Storage | Local JSON-based persistence |
+| Security | Authentication, RBAC, approval policies |
+| Testing | Pytest, frontend security tests |
 
-## Architecture and event workflow
-
-The diagram shows the main runtime path. The browser handles display and operator controls. It never runs host actions itself.
+## System architecture
 
 ```mermaid
 flowchart TD
-    subgraph Sources[Security event sources]
-        WIN[Windows event sources]
-        LNX[Linux journal and log files]
-        APP[Application and endpoint JSONL]
-        SYS[Optional syslog listeners]
-    end
+    A[Windows Logs]
+    B[Linux Logs]
+    C[Syslog / Firewall / Web Server]
 
-    subgraph Collect[Collection and normalization]
-        COL[Collector workers]
-        PARSE[Parsers and normalizers]
-        COL --> PARSE
-    end
+    A --> D[Multi-Source Collector]
+    B --> D
+    C --> D
 
-    WIN --> COL
-    LNX --> COL
-    APP --> COL
-    SYS --> COL
+    D --> E[Event Normalization]
+    E --> F[Local Event Storage]
 
-    PARSE --> TEL[(Local telemetry store)]
-    TEL --> DET[Detection engine]
-    DET --> ALERT[Persisted detection alerts]
+    F --> G[Detection Engine]
+    G --> H[Security Alerts]
 
-    subgraph App[Local application]
-        UI[React operator UI]
-        API[Django API and access controls]
-        UI <--> API
-        API <--> TEL
-    end
+    H --> I[Local AI Analyst - Ollama]
+    I --> J[Threat Analysis & Response Recommendation]
 
-    ALERT --> BRIDGE[Response alert bridge]
-    BRIDGE --> ANALYSIS[local Ollama analysis]
-    ANALYSIS --> POLICY[Policy and approval workflow]
-    POLICY --> EXEC[Fixed response adapters]
-    EXEC --> VERIFY[Verification and rollback checks]
-    VERIFY --> AUDIT[(Local response and audit state)]
-    API <--> AUDIT
+    J --> K[Policy Validation]
+    K --> L{Approval Required?}
+
+    L -->|Yes| M[Administrator Approval]
+    L -->|No| N[Authorized Execution]
+
+    M --> N
+    N --> O[Response Executor]
+    O --> P[Verification & Audit Records]
+
+    H --> Q[React Dashboard]
+    P --> Q
 ```
 
-### Runtime boundaries
+## Local AI integration
 
-- `start.py` is the integrated launcher. It supervises the web, detector, delivery, AI, and execution workers.
-- The collector parses and normalizes supported sources. The integrated detector evaluates events and saves the alerts it produces.
-- The Django service serves the API and the interface. By default, it accepts loopback clients only.
-- The response module receives structured detection alerts, not the full normalized telemetry store.
-- Ollama is optional and runs locally. If it is unavailable or returns an invalid response, the workflow records a fallback for human review.
-- The response module checks policy and approval rules before passing an eligible action to a fixed adapter.
+The AI analyst runs locally through Ollama. Unlike systems that depend on cloud AI services, this project does its AI inference on your machine.
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the component boundaries and the detailed flow.
+The analyst receives alert information and the supporting evidence so it can:
 
-## Requirements
+- Understand suspicious events.
+- Explain possible attack activity.
+- Assess the context and severity of an alert.
+- Recommend suitable response actions.
+- Help an operator investigate.
 
-| Requirement | Supported or documented version |
-|---|---|
-| Operating system | Windows or Linux, for the documented host and source workflows |
-| Python | 3.11–3.13 |
-| Node.js | 22.12+ or Node 24 |
-| npm | The version bundled with your Node.js installation |
-| Ollama | Optional. Needed only for local model analysis |
-| Separate database server | Not required |
+The AI's recommendations are not run as commands. Each proposed action has to pass the application's validation, authorization, and approval controls first.
 
-Some event sources and native response adapters depend on operating-system services, permissions, and installed utilities. Their availability varies by host.
+Example workflow:
+
+```text
+Security Alert Generated
+        |
+        v
+Local AI Analysis
+        |
+        v
+Threat Explanation
+        |
+        v
+Recommended Response
+        |
+        v
+Policy Validation
+        |
+        v
+Administrator Approval
+        |
+        v
+Action Execution
+        |
+        v
+Execution Verification
+```
 
 ## Installation
 
-Run these commands from the repository root.
+### Prerequisites
+
+- Python 3.11–3.13
+- Node.js (compatible with the Vite 8 toolchain)
+- npm
+- Git
+- Ollama (optional, for local AI features)
 
 ### 1. Clone the repository
 
 ```bash
-git clone "link"
+git clone https://github.com/Ankit-Yadav202/sentinel-local-siem.git
 cd sentinel-local-siem
 ```
 
-Replace the placeholder with your repository URL.
+### 2. Set up the Python environment
 
-### 2. Create a Python virtual environment
-
-**Windows PowerShell**
+Windows:
 
 ```powershell
-py -3.11 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-python -m pip install -r .server/requirements.txt
+python -m venv .venv
+.venv\Scripts\activate
 ```
 
-**Linux**
+Linux:
 
 ```bash
-python3.11 -m venv .venv
+python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install --upgrade pip
-python -m pip install -r .server/requirements.txt
 ```
 
-The response module uses only the Python standard library. The collector's standalone dependency is listed in `.server/ids_realtime_integrated/requirements.txt`. The integrated backend requirements already include the collector's PyYAML dependency.
+### 3. Install the backend dependencies
 
-### 3. Install frontend dependencies and build the interface
+```bash
+pip install -r .server/requirements.txt
+```
 
-Install Node.js 22.12+ or Node 24, then run:
+For the response module, install its dependencies as described in `response_module/README.md`.
+
+### 4. Install and build the frontend
 
 ```bash
 npm --prefix .client ci
 npm --prefix .client run build
 ```
 
-The build writes `.client/dist`. That directory and `node_modules` are excluded from version control on purpose. Rebuild the frontend after you change its source.
+### 5. Set up local AI (optional)
 
-### 4. Create the first local administrator
-
-In an interactive terminal:
-
-```bash
-python start.py init
-```
-
-Follow the prompts. Enter the password at the prompt. Don't put it in a source file or your shell history.
-
-## Run the application
-
-### Production-style local run
-
-After the frontend build and administrator setup:
-
-```bash
-python start.py run
-```
-
-Open http://127.0.0.1:5000 in a browser. The launcher starts the web, detector, delivery, AI, and execution workers, and keeps them running. Press `Ctrl+C` in the launcher terminal to stop them.
-
-The web port defaults to `5000`. To use a different port, set `SIEM_PORT` in the environment before starting the launcher. The web service stays bound to `127.0.0.1`.
-
-### Frontend development mode
-
-For React and Vite development, keep the backend workers running in one terminal:
-
-```bash
-python start.py run
-```
-
-In a second terminal, activate the same Python environment if needed, then run:
-
-```bash
-npm --prefix .client run dev
-```
-
-Open http://127.0.0.1:5173. The Vite dev proxy forwards `/api` requests to the Django service at `127.0.0.1:5000`. The dev and preview servers bind to loopback.
-
-### Run individual workers
-
-For debugging, you can start each process separately:
-
-```bash
-python start.py web
-python start.py detector
-python start.py deliver
-python start.py ai
-python start.py execute
-```
-
-Run one worker command per terminal. Don't run more than one collector or detector against the same live data directory. The executor runs in simulation mode by default. Use `--live` only once you understand the action scopes, the approvals, and the impact on the host.
-
-### local AI setup
-
-Install Ollama on the same host, then pull the configured model:
+Install Ollama and pull the configured model:
 
 ```bash
 ollama pull qwen3:4b
 ```
 
-AI analysis is optional. The SIEM works without Ollama. When analysis is unavailable, the workflow records a fallback for human review.
+Make sure the Ollama service is running and the application's AI configuration points to that model. The core collection and detection workflow works without AI.
 
-## Ingest events and configure detection
-
-### Import a JSON or JSONL file
-
-The command-line importer accepts a JSON or JSONL file:
+### 6. Start the application
 
 ```bash
-python start.py ingest examples/events.jsonl
+python start.py
 ```
 
-The browser ingestion route accepts a single JSON object or an array of up to 500 events. `POST /api/ingest` requires the `SIEM_INGEST_TOKEN` environment variable and stays loopback-only under the default middleware. The bearer token does not grant remote HTTP access.
-
-### Configure sources and rules
-
-- Collector source settings: `.server/ids_realtime_integrated/config.yml`
-- Custom detection rules: `.server/ids_realtime_integrated/rules/`
-- Sigma rules: `.server/ids_realtime_integrated/sigma_rules/`
-
-Many local file and command sources depend on the host platform and on whether the configured source exists. Check the configuration before you enable sources that need elevated permissions or extra software.
-
-Remote syslog is off by default. To accept logs from other hosts, enable and secure a listener by following [docs/REMOTE_SYSLOG.md](docs/REMOTE_SYSLOG.md). Use TCP/TLS with mutual TLS and restrict access with firewall rules wherever you can. UDP does not authenticate senders, so limit it to a trusted LAN or VPN.
-
-### Train an anomaly baseline
-
-Train the baseline only on data an analyst has reviewed and confirmed as normal. The command requires explicit confirmation:
-
-```bash
-python .server/manage.py train_anomaly path/to/known-normal.jsonl --confirm-clean
-```
-
-The command writes `data/baseline.json` atomically. It does not store a model pickle.
-
-## AI analysis and response controls
-
-Operators can view normalized logs, alerts, response operations, AI analysis, action reports, and access and settings.
-
-The response workflow has a fixed catalogue of 34 action codes. A catalogue entry does not mean the action works on every host. Unsupported adapters report the operation as unavailable. Before you authorize an action, check provider availability and the configured scopes.
-
-The main controls are:
-
-- Simulation or live execution mode. Simulation is the default.
-- Administrator approval and time-limited authority grants.
-- Explicit target scopes for network, account, service, executable, and quarantine operations.
-- Pause and resume controls, with audit records for changes to authority.
-- Verification and rollback status for supported actions.
-
-Don't test live response actions against systems you don't own or aren't explicitly authorized to administer. Start with simulation and disposable lab targets.
-
-## Data storage and backups
-
-The runtime state is created locally on the first run. The important files are:
-
-| Path | Purpose |
-|---|---|
-| `data/telemetry.json` | Normalized telemetry, detector checkpoints, alerts, incidents, and detector audit entries |
-| `response_module/data/response.json` | Response alerts, users, actions, approvals, reports, and response audit state |
-| `data/runtime/` | Worker logs and runtime files |
-| `data/collector/` | Collector state and the rejected-event quarantine |
-| `.client/dist/` | Generated frontend build output |
-
-These are local runtime or generated files, so don't commit them. JSON state uses revision and digest envelopes, atomic replacement, snapshots, and file locks. Don't edit the stores by hand while workers are running.
-
-Stop the workers before you copy runtime state. For response state, use the authenticated backup command:
-
-```bash
-python start.py login
-python start.py backup backups/response-backup.json
-```
-
-Use a new filename for each backup. Keep backups on access-controlled storage, because they can contain sensitive telemetry and operator information.
-
-## Testing and validation
-
-Install the runtime dependencies and the optional development tools first:
-
-```bash
-python -m pip install -r .server/requirements.txt -r requirements-dev.txt
-```
-
-The detailed commands are in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md). The project includes Python unit and integration tests, Django API tests, a Node security-default test, frontend linting, and a production build.
-
-[docs/VALIDATION.md](docs/VALIDATION.md) records the most recent reproduced test results and the environment limits. A past or partial record does not show that every operating system, adapter, or deployment has been tested.
-
-## Screenshots
-
-Screenshots are not included in this source archive. [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md) lists what to capture, how to use safe sample data, and which image paths to add after you run the app locally.
+For full setup, configuration, and run instructions, see `docs/DEVELOPMENT.md` and `docs/OPERATIONS.md`.
 
 ## Project structure
 
 ```text
 sentinel-local-siem/
-├── .client/                         # React and Vite frontend
+│
+├── .client/
 │   ├── src/
 │   ├── tests/
-│   └── package.json
-├── .server/                         # Django service and integrated collector/detector
+│   ├── package.json
+│   └── vite.config.js
+│
+├── .server/
 │   ├── api/
+│   ├── siem_server/
 │   ├── ids_realtime_integrated/
 │   │   ├── collector/
 │   │   ├── engine/
 │   │   ├── parsers/
 │   │   ├── rules/
 │   │   └── sigma_rules/
-│   └── siem_server/
-├── response_module/                 # AI analysis and controlled response workflow
+│   └── requirements.txt
+│
+├── response_module/
 │   ├── app/
+│   │   ├── actions/
+│   │   ├── ai/
+│   │   ├── detection/
+│   │   ├── response/
+│   │   ├── security/
+│   │   └── storage/
 │   ├── config/
-│   ├── docs/
-│   ├── schemas/
 │   └── tests/
-├── data/                             # Local runtime state; not committed
-├── docs/                             # Architecture and operator/developer documentation
-├── examples/                         # Synthetic events and example alert data
-├── tests/                            # Launcher tests
-├── .github/                          # Dependabot and CI workflows
-├── start.py                          # Integrated launcher and CLI entry point
-├── start_all.bat                     # Windows convenience launcher
-├── start_all.ps1                     # PowerShell convenience launcher
-└── start_all.sh                      # Linux shell convenience launcher
+│
+├── docs/
+│   ├── ARCHITECTURE.md
+│   ├── DEVELOPMENT.md
+│   ├── OPERATIONS.md
+│   ├── REMOTE_SYSLOG.md
+│   └── VALIDATION.md
+│
+├── examples/
+├── tests/
+├── .github/
+├── README.md
+├── SECURITY.md
+├── CONTRIBUTING.md
+└── start.py
 ```
 
-## Known boundaries and limitations
+## Testing
 
-- This is a local-first project. It is not a certified enterprise SIEM.
-- The HTTP API is loopback-only by default. The ingestion bearer token does not expose the API to remote clients on its own.
-- Remote syslog needs explicit setup. UDP does not authenticate senders, so use TCP/TLS with mutual TLS where you can.
-- Source availability depends on the operating system, installed tools, log permissions, and local configuration.
-- Some catalogue actions have no safe native adapter. They return an "unavailable" status until a reviewed connector is provided.
-- AI output is advisory and constrained. It does not replace analyst review or policy checks.
-- The local audit hash chain detects tampering with ordinary record edits. An administrator who can rewrite the entire local store could recompute it. Stronger assurance requires an independently administered, append-only destination.
-- Windows-specific behavior and live host actions must be validated on an authorized Windows test host before use.
+The project has automated tests for its main components. Run them as described in `docs/DEVELOPMENT.md`.
+
+The tests cover:
+
+- Log normalization and collection.
+- Detection rules and their validation.
+- Collector supervision and checkpoint handling.
+- Authentication and API security.
+- AI-assisted response workflows.
+- Response execution and approval controls.
+- Frontend security configuration.
+
+`docs/VALIDATION.md` lists the recorded results and the environment-specific limits.
+
+## Security considerations
+
+- Application access is limited to localhost by default.
+- Authentication and role-based authorization.
+- CSRF protection for browser-based operations.
+- Policy-controlled response execution.
+- Administrator approval for restricted operations.
+- Simulation mode is the default response setting.
+- Remote syslog ingestion is opt-in.
+- TLS configuration for secured remote TCP syslog connections.
+
+Read [SECURITY.md](SECURITY.md) before you deploy the application. To report a vulnerability, follow the disclosure steps in that document.
+
+## Current limitations
+
+- Detection accuracy depends on the configured rules, the available logs, and event quality.
+- AI recommendations depend on the selected local model and the evidence available to it.
+- Live response capabilities depend on operating system adapters and permissions.
+- Some response operations may be available only in simulation mode.
+- Local JSON persistence is designed for this project's local deployment. It is not a verified high-availability production setup.
+
+## Future improvements
+
+- Broader detection coverage for more attack techniques.
+- Better AI-assisted investigation and alert correlation.
+- More operating system response adapters.
+- Richer dashboard analytics and incident visualization.
+- More automated integration and end-to-end tests.
+- Stronger centralized monitoring and audit capabilities.
 
 ## Documentation
 
-- [Architecture and runtime boundaries](docs/ARCHITECTURE.md)
-- [Operations and recovery](docs/OPERATIONS.md)
-- [Remote syslog ingestion](docs/REMOTE_SYSLOG.md)
-- [Developer setup and tests](docs/DEVELOPMENT.md)
-- [Screenshot capture guide](docs/SCREENSHOTS.md)
-- [Validation record](docs/VALIDATION.md)
-- [Security policy](SECURITY.md)
-- [Contribution guide](CONTRIBUTING.md)
-- [Hindi setup guide](SETUP_HINDI.md)
-- [Response module terminal guide](response_module/START_HERE.md)
+| Document | Description |
+|---|---|
+| [Architecture](docs/ARCHITECTURE.md) | System architecture and component workflow |
+| [Development guide](docs/DEVELOPMENT.md) | Developer installation and setup |
+| [Operations guide](docs/OPERATIONS.md) | Running the application |
+| [Remote syslog](docs/REMOTE_SYSLOG.md) | Secure remote log ingestion |
+| [Validation](docs/VALIDATION.md) | Test and validation records |
+| [Security policy](SECURITY.md) | Security practices and vulnerability reporting |
+| [Contributing](CONTRIBUTING.md) | Contribution guidelines |
 
-## Contributing
+## Author
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) before you open a pull request. For security issues, use the private reporting process in [SECURITY.md](SECURITY.md). Don't post sensitive details in a public issue.
+**Ankit Yadav**
 
-## Security
+B.Tech, Computer Science Engineering
 
-Read [SECURITY.md](SECURITY.md) before you run the project with live data or enable remote ingestion or live response. Don't commit credentials, private keys, runtime state, real security logs, or backups.
+GitHub: [Ankit-Yadav202](https://github.com/Ankit-Yadav202)
 
-## Licensing status
+---
 
-This repository does not currently provide an open-source license for the original Sentinel Local SIEM code. All rights are reserved by the applicable copyright holders. Public visibility of this repository does not, by itself, grant permission to copy, modify, redistribute, sublicense, or use the project's original code. Obtain separate written permission unless your use is otherwise permitted by applicable law.
-
-Third-party dependencies, bundled components, detection rules, and other externally sourced materials remain subject to their own licenses and notices. The repository's licensing status does not replace or override those terms. See [the licensing notes](docs/LICENSING.md) before redistributing any part of this project.
+**Licensing:** This repository currently has no open-source license. All rights are reserved by the applicable copyright holders. Third-party components remain subject to their respective licenses.
