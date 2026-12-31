@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+.venv/
+
+# Runtime JSON stores, locks, sessions and generated files
+data/*.json*
+data/**/*.json*
+data/**/*.jsonl
+data/**/*.lock
+data/**/*.sqlite3*
+data/**/*.session
+data/quarantine/
+
+# Test output and logs
+test-results*.txt
+*.log
+*.tmp

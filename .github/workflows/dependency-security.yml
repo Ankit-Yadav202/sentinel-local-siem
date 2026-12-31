@@ -1,0 +1,61 @@
+name: Dependency security and smoke tests
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  schedule:
+    - cron: "23 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python-security-and-tests:
+    name: Python audit and tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install project dependencies
+        run: python -m pip install --upgrade pip && python -m pip install -r .server/requirements.txt
+      - name: Install pip-audit
+        run: python -m pip install pip-audit
+      - name: Audit backend dependencies
+        run: pip-audit -r .server/requirements.txt
+      - name: Audit standalone collector dependencies
+        run: pip-audit -r .server/ids_realtime_integrated/requirements.txt
+      - name: Compile Python sources
+        run: python -m compileall -q .server response_module start.py tests examples
+      - name: Test collector and configuration
+        working-directory: .server/ids_realtime_integrated
+        run: python -m unittest discover -s tests -p 'test_*.py' -v
+      - name: Test response module
+        working-directory: response_module
+        run: python -m unittest discover -s tests -p 'test_*.py' -v
+      - name: Test launcher supervisor
+        run: PYTHONPATH=. python -m unittest discover -s tests -p 'test_*.py' -v
+
+  frontend-security-and-build:
+    name: Frontend audit, tests and build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.12"
+          cache: npm
+          cache-dependency-path: .client/package-lock.json
+      - name: Install locked frontend dependencies
+        run: npm ci --prefix .client
+      - name: Audit frontend dependencies
+        run: npm audit --prefix .client --audit-level=high
+      - name: Test secure frontend defaults and lockfile
+        run: npm --prefix .client run test:security
+      - name: Lint frontend
+        run: npm --prefix .client run lint
+      - name: Build frontend
+        run: npm --prefix .client run build

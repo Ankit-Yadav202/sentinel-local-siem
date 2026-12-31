@@ -1,0 +1,10 @@
+[project]
+name = "offline-siem-response"
+version = "1.0.0"
+description = "Terminal-based, offline Ollama SIEM action response module"
+requires-python = ">=3.11"
+dependencies = []
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"

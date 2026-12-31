@@ -1,0 +1,18 @@
+title: PowerShell Encoded Command (Local Lab Rule)
+id: 5d574b5b-e2de-45f8-9bdc-e33b4dcb2f1f
+status: experimental
+description: Review encoded PowerShell invocations. Legitimate administration can also trigger this rule.
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: '\powershell.exe'
+    CommandLine|contains:
+      - ' -enc '
+      - ' -encodedcommand '
+  condition: selection
+level: high
+tags:
+  - attack.execution
+  - attack.t1059.001

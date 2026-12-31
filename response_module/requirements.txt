@@ -1,0 +1,2 @@
+# Runtime and tests use only the Python 3.11+ standard library.
+# Install Ollama and pull qwen3:4b separately before disconnecting from the internet.

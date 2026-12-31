@@ -1,0 +1,10 @@
+# Runtime data and generated collector output
+/output/
+/runtime/
+*.log
+*.pid
+*.tmp
+
+# Python caches
+__pycache__/
+*.py[cod]

@@ -1,0 +1,70 @@
+# Python environments, caches and test artifacts
+.venv/
+venv/
+env/
+__pycache__/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.coverage
+.coverage.*
+htmlcov/
+
+# Node dependencies and generated frontend build
+**/node_modules/
+.client/dist/
+
+# Local environment files and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.cer
+*server-secret*
+
+# Application runtime state (created locally on first run)
+/data/*
+!/data/.gitkeep
+response_module/data/*.json*
+response_module/data/**/*.json*
+response_module/data/**/*.jsonl
+response_module/data/**/*.lock
+response_module/data/**/*.sqlite3*
+response_module/data/**/*.session
+
+# Collector/runtime artifacts
+.server/runtime/
+.server/ids_realtime_integrated/runtime/
+.server/ids_realtime_integrated/output/
+data/runtime/
+data/collector/
+
+# Logs, process files, temporary files and backups
+*.log
+*.pid
+*.tmp
+*.bak
+backups/
+
+# IDE and operating-system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Additional private-key, certificate-store and local secret formats
+*.der
+*.jks
+*.keystore
+*.p8
+*.p7b
+*.p7c
+*.secrets
+*.credentials

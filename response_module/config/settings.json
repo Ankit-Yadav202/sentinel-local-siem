@@ -1,0 +1,19 @@
+{
+  "mode": "simulation",
+  "ollama_url": "http://127.0.0.1:11434",
+  "ollama_model": "qwen3:4b",
+  "ollama_timeout_seconds": 180,
+  "ollama_attempts": 2,
+  "poll_seconds": 1,
+  "approval_ttl_seconds": 3600,
+  "session_ttl_seconds": 28800,
+  "adapter_timeout_seconds": 30,
+  "network_provider": "nftables",
+  "identity_provider": "managed",
+  "endpoint_provider": "native",
+  "local_host_id": "local-host",
+  "nft_binary": "/usr/sbin/nft",
+  "systemctl_binary": "/usr/bin/systemctl",
+  "quarantine_max_bytes": 104857600,
+  "plugins": {}
+}

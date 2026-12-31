@@ -1,0 +1,10 @@
+{
+  "alert_id": "demo-bruteforce-001",
+  "timestamp": "2026-10-07T01:00:00+05:30",
+  "source": "teammate-rule-engine",
+  "rule_name": "Repeated failed authentication",
+  "severity": "high",
+  "message": "24 failed login attempts from the source IP in 60 seconds. No successful login observed.",
+  "entities": {"ip": "192.0.2.45", "username": "student", "host_id": "local-host"},
+  "metadata": {"failed_attempts": 24, "window_seconds": 60}
+}

@@ -1,0 +1,218 @@
+# Real-time IDS configuration.
+# Sources marked enabled: auto are started only when the source actually exists.
+collector:
+  workers: 12
+  queue_size: 10000
+  heartbeat_seconds: 10
+
+output:
+  normalized_path: output/normalized_logs.jsonl
+  alerts_path: output/alerts.jsonl
+  checkpoint_path: runtime/checkpoints.json
+  max_bytes: 52428800
+  backups: 5
+
+alerts:
+  min_severity: low
+  dedupe_seconds: 120
+  console: true
+  color: true
+  evidence_limit: 5
+
+lists:
+  # Edit for your real network.
+  approved_dhcp_servers: ["192.168.1.1"]
+  allowed_countries: [IN, US]
+  bad_domains:
+    - evil-c2.example
+    - malware-drop.example
+    - badcdn.example
+
+sources:
+
+  # ---------------- Linux ----------------
+  # journalctl is the preferred Linux source because Kali commonly uses systemd-journald.
+  # The parser classifies authentication/security messages as "authentication"
+  # and all other journal messages as "linux", so an SSH failure is not double-counted.
+  - name: linux_journal
+    enabled: auto
+    platform: linux
+    type: command
+    command: journalctl -f -n 0 -o json --no-pager -p info
+    parser: journald_json
+    log_type: linux
+    restart_seconds: 2
+
+  # Fallback for non-systemd Linux systems.
+  - name: linux_auth_file
+    enabled: false
+    platform: linux
+    type: file
+    path: /var/log/auth.log
+    parser: linux_auth
+    log_type: authentication
+    follow: true
+    start_at: end
+    resume: true
+    optional: true
+
+  - name: linux_syslog_file
+    enabled: false
+    platform: linux
+    type: file
+    path: /var/log/syslog
+    parser: syslog
+    log_type: linux
+    follow: true
+    start_at: end
+    resume: true
+    optional: true
+
+  # Auditd gives process execution and file audit telemetry when audit rules are configured.
+  - name: auditd
+    enabled: auto
+    platform: linux
+    type: file
+    path: /var/log/audit/audit.log
+    parser: auditd
+    log_type: linux
+    follow: true
+    start_at: end
+    resume: true
+    optional: true
+
+  # ---------------- Firewall ----------------
+  - name: ufw_firewall
+    enabled: auto
+    platform: linux
+    type: file
+    path: /var/log/ufw.log
+    parser: ufw
+    log_type: firewall
+    follow: true
+    start_at: end
+    resume: true
+    optional: true
+
+  # ---------------- Network / IDS ----------------
+  # Suricata EVE supplies alert, DNS and flow events to this detection engine.
+  - name: suricata_eve
+    enabled: auto
+    platform: linux
+    type: file
+    path: /var/log/suricata/eve.json
+    parser: suricata_eve
+    log_type: ids_ips
+    follow: true
+    start_at: end
+    resume: true
+    optional: true
+
+  # ---------------- DNS / DHCP ----------------
+  - name: dnsmasq
+    enabled: auto
+    platform: linux
+    type: file
+    path: /var/log/dnsmasq.log
+    parser: dnsmasq
+    log_type: dns
+    follow: true
+    start_at: end
+    resume: true
+    optional: true
+    server_ip: 192.168.1.1
+
+  # ---------------- Web servers ----------------
+  - name: apache_access
+    enabled: auto
+    platform: linux
+    type: file
+    path: /var/log/apache2/access.log
+    parser: apache_access
+    log_type: web_server
+    follow: true
+    start_at: end
+    resume: true
+    optional: true
+
+  - name: nginx_access
+    enabled: auto
+    platform: linux
+    type: file
+    path: /var/log/nginx/access.log
+    parser: nginx_access
+    log_type: web_server
+    follow: true
+    start_at: end
+    resume: true
+    optional: true
+
+  # ---------------- Optional structured application/EDR feeds ----------------
+  # Enable these when your application/EDR writes canonical or aliasable JSONL.
+  - name: application_json
+    enabled: auto
+    type: file
+    path: /var/log/ids/application.jsonl
+    parser: jsonl
+    log_type: application
+    follow: true
+    start_at: end
+    resume: true
+    optional: true
+
+  - name: endpoint_edr_json
+    enabled: auto
+    type: file
+    path: /var/log/ids/endpoint_edr.jsonl
+    parser: jsonl
+    log_type: endpoint_edr
+    follow: true
+    start_at: end
+    resume: true
+    optional: true
+
+  # ---------------- Optional network / remote ingestion ----------------
+  # Remote syslog is opt-in. Both listeners are disabled and loopback-bound by
+  # default so a fresh installation does not expose unauthenticated network ports.
+  # To receive remote devices, explicitly set enabled: true and follow
+  # docs/REMOTE_SYSLOG.md. Prefer TCP/TLS with mutual TLS on untrusted networks.
+  - name: syslog_udp
+    enabled: false
+    type: network
+    protocol: udp
+    host: 127.0.0.1
+    port: 5514
+    parser: syslog
+    log_type: network
+    max_message_bytes: 65535
+
+  - name: syslog_tcp
+    enabled: false
+    type: network
+    protocol: tcp
+    host: 127.0.0.1
+    port: 5515
+    parser: syslog
+    log_type: network
+    max_message_bytes: 1048576
+    backlog: 128
+    max_clients: 32
+    idle_timeout_seconds: 300
+    client_timeout_seconds: 1
+    handshake_timeout_seconds: 5
+    tls: false
+    # For opt-in remote use, follow docs/REMOTE_SYSLOG.md and enable TLS.
+    # Mutual TLS: require_client_cert: true and client_ca_file: <trusted-CA-PEM>.
+    require_client_cert: false
+
+  # ---------------- Windows ----------------
+  # This entry is ignored on Linux. On Windows, replace/confirm the PowerShell
+  # forwarding script and keep the output as JSONL.
+  - name: windows_security
+    enabled: auto
+    platform: windows
+    type: command
+    command: powershell -NoProfile -ExecutionPolicy Bypass -File windows/event_forwarder.ps1 -LogName Security
+    parser: windows_event_json
+    log_type: windows
+    restart_seconds: 2

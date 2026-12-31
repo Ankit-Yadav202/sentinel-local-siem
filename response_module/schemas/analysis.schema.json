@@ -1,0 +1,100 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "summary",
+    "severity",
+    "confidence",
+    "actions"
+  ],
+  "properties": {
+    "summary": {
+      "type": "string",
+      "maxLength": 4000
+    },
+    "severity": {
+      "type": "string",
+      "enum": [
+        "informational",
+        "low",
+        "medium",
+        "high",
+        "critical"
+      ]
+    },
+    "confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "actions": {
+      "type": "array",
+      "maxItems": 6,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "target",
+          "parameters",
+          "reason"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "NET-01",
+              "NET-02",
+              "NET-03",
+              "NET-04",
+              "NET-05",
+              "NET-06",
+              "NET-07",
+              "NET-08",
+              "IAM-01",
+              "IAM-02",
+              "IAM-03",
+              "IAM-04",
+              "IAM-05",
+              "IAM-06",
+              "IAM-07",
+              "IAM-08",
+              "END-01",
+              "END-02",
+              "END-03",
+              "END-04",
+              "END-05",
+              "END-06",
+              "INC-01",
+              "INC-02",
+              "INC-03",
+              "INC-04",
+              "INC-05",
+              "INC-06",
+              "INC-07",
+              "NOT-01",
+              "NOT-02",
+              "NOT-03",
+              "NOT-04",
+              "NOT-05"
+            ]
+          },
+          "target": {
+            "type": [
+              "string",
+              "integer",
+              "null"
+            ]
+          },
+          "parameters": {
+            "type": "object"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 4000
+          }
+        }
+      }
+    }
+  }
+}

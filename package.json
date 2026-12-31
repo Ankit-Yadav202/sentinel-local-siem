@@ -1,0 +1,1 @@
+{"name":"sentinel-local-siem","version":"4.0.0","private":true,"description":"Local JSON-backed SIEM with offline Ollama response automation","scripts":{"dev":"npm --prefix .client run dev","build":"npm --prefix .client run build"}}

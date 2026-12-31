@@ -1,0 +1,15 @@
+{
+  "require_separate_approver": true,
+  "minimum_ai_confidence": 0.85,
+  "auto_internal_actions": ["INC-01", "INC-03", "INC-07", "NET-08", "NOT-01", "NOT-03", "NOT-04", "NOT-05"],
+  "disabled_actions": [],
+  "protected_cidrs": ["127.0.0.0/8", "::1/128", "169.254.0.0/16", "fe80::/10"],
+  "allowed_live_cidrs": [],
+  "protected_users": ["root", "Administrator", "admin", "SYSTEM"],
+  "protected_domains": ["localhost"],
+  "protected_ports": [22, 3389, 11434],
+  "allowed_host_ids": ["local-host"],
+  "allowed_services": [],
+  "allowed_process_executables": [],
+  "allowed_quarantine_roots": []
+}
